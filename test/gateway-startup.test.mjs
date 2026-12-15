@@ -105,6 +105,23 @@ test("invalid port, public HTTP, short password and passwordless remote bind fai
       },
       "TLS_REQUIRED",
     ],
+    [
+      {
+        GATEWAY_HOST: "0.0.0.0",
+        GATEWAY_ALLOW_REMOTE: "1",
+        GATEWAY_PUBLIC_ORIGIN: "http://203.0.113.10:10006",
+      },
+      "TLS_REQUIRED",
+    ],
+    [
+      {
+        GATEWAY_HOST: "0.0.0.0",
+        GATEWAY_ALLOW_REMOTE: "1",
+        GATEWAY_PUBLIC_ORIGIN: "http://example.test",
+        GATEWAY_ALLOW_INSECURE_ORIGIN: "1",
+      },
+      "TLS_REQUIRED",
+    ],
     [{ GATEWAY_ADMIN_PASSWORD: "short" }, "ADMIN_PASSWORD_MIN_12_CHARS"],
     [
       {
@@ -122,6 +139,19 @@ test("invalid port, public HTTP, short password and passwordless remote bind fai
     assert.equal(JSON.parse(running.errors.trim()).code, expected);
     assert.equal(running.event, null);
   }
+});
+
+test("GATEWAY_ALLOW_INSECURE_ORIGIN permits a literal-IP HTTP public origin for direct server-IP access", async (t) => {
+  const running = await launch(t, state(t), {
+    GATEWAY_HOST: "0.0.0.0",
+    GATEWAY_ALLOW_REMOTE: "1",
+    GATEWAY_PUBLIC_ORIGIN: "http://203.0.113.10:10006",
+    GATEWAY_ALLOW_INSECURE_ORIGIN: "1",
+  });
+  assert.equal(running.event?.origin, "http://203.0.113.10:10006");
+  assert.equal(running.child.exitCode, null);
+  running.child.kill("SIGTERM");
+  assert.deepEqual(await running.exited, [0, null]);
 });
 test("occupied port exits nonzero and removes only its own state lock", async (t) => {
   const server = net.createServer();

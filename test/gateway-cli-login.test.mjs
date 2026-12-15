@@ -69,6 +69,7 @@ test("parseLoginArgs and parseGatewayOrigin validate minimal flags and enforce s
   );
   assert.equal(parseGatewayOrigin("http://127.0.0.1:18989"), "http://127.0.0.1:18989");
   assert.equal(parseGatewayOrigin("http://localhost:18989/"), "http://localhost:18989");
+  assert.equal(parseGatewayOrigin("http://203.0.113.10:18989"), "http://203.0.113.10:18989");
   assert.throws(() => parseGatewayOrigin("http://remote.example.test"), (e) => e.code === "INVALID_GATEWAY_URL");
   assert.throws(() => parseGatewayOrigin("https://user:pass@remote.example.test"), (e) => e.code === "INVALID_GATEWAY_URL");
   assert.throws(() => parseGatewayOrigin("https://remote.example.test/admin"), (e) => e.code === "INVALID_GATEWAY_URL");

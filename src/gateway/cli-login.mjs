@@ -3,6 +3,7 @@
  * (direct StateStore lock + Accounts, zero duplicated OAuth logic).
  */
 import readline from "node:readline";
+import { isIP } from "node:net";
 import { Writable } from "node:stream";
 import { StateStore, fault } from "./state.mjs";
 import { Accounts } from "./accounts.mjs";
@@ -42,7 +43,9 @@ function isRemotePublicOrigin(raw) {
   try {
     const parsed = new URL(raw.trim());
     return (
-      parsed.protocol === "https:" &&
+      (parsed.protocol === "https:" ||
+        (parsed.protocol === "http:" &&
+          isIP(parsed.hostname.replace(/^\[|\]$/g, "")) !== 0)) &&
       !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())
     );
   } catch {
@@ -100,10 +103,10 @@ export function parseGatewayOrigin(raw) {
   }
   if (
     parsed.protocol === "http:" &&
-    !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())
-  ) {
+    !LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase()) &&
+    isIP(parsed.hostname.replace(/^\[|\]$/g, "")) === 0
+  )
     throw fault("INVALID_GATEWAY_URL");
-  }
   return parsed.origin;
 }
 

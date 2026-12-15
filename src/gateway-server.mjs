@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Product entry. Does not import the legacy server, IPC bridge or account store. */
 import fs from "node:fs";
+import { isIP } from "node:net";
 import {
   StateStore,
   validateSettings,
@@ -83,8 +84,13 @@ try {
     if (
       u.protocol === "http:" &&
       !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)
-    )
-      throw fault("TLS_REQUIRED");
+    ) {
+      // Direct server-IP deployments may explicitly opt into a literal-IP
+      // HTTP origin; hostname-based plaintext origins stay rejected.
+      const literalHost = u.hostname.replace(/^\[|\]$/g, "");
+      if (process.env.GATEWAY_ALLOW_INSECURE_ORIGIN !== "1" || isIP(literalHost) === 0)
+        throw fault("TLS_REQUIRED");
+    }
     publicOrigin = u.origin;
   }
   if (external && (process.env.GATEWAY_ALLOW_REMOTE !== "1" || !publicOrigin))

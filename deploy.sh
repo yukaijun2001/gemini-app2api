@@ -16,6 +16,7 @@
 #   ./deploy.sh --show-password  打印当前管理员密码
 #   ./deploy.sh --down           停止服务（保留 gateway-state 数据卷）
 #   ./deploy.sh --public         绑定 0.0.0.0:10006（默认只绑定 127.0.0.1:10006）
+#   ./deploy.sh --server-ip IP   直接以 http://IP:10006 对外提供服务（含 --public 绑定）
 #   ./deploy.sh -h | --help      显示帮助
 #
 # 环境变量：
@@ -34,6 +35,7 @@ DO_PULL=1
 NO_CACHE=0
 NO_WAIT=0
 BIND_ALL=0
+SERVER_IP=""
 ACTION="deploy"
 
 log()  { printf '[deploy] %s\n' "$*"; }
@@ -42,7 +44,7 @@ warn() { printf '[deploy] WARN  %s\n' "$*" >&2; }
 die()  { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ "$#" -gt 0 ]; do
@@ -58,6 +60,12 @@ while [ "$#" -gt 0 ]; do
     --show-password) ACTION="show-password"; shift ;;
     --down)          ACTION="down"; shift ;;
     --public)        BIND_ALL=1; shift ;;
+    --server-ip)
+      [ "$#" -ge 2 ] || die "--server-ip 缺少参数"
+      SERVER_IP="$2"
+      BIND_ALL=1
+      shift 2
+      ;;
     -h|--help)       usage; exit 0 ;;
     *)               die "未知参数: $1（--help 查看用法）" ;;
   esac
@@ -197,6 +205,10 @@ fi
 
 write_env GATEWAY_ADMIN_PASSWORD "$ADMIN_PASSWORD_VALUE"
 write_env GATEWAY_PUBLISHED_PORT "$HOST_PORT"
+if [ -n "$SERVER_IP" ]; then
+  write_env GATEWAY_PUBLIC_ORIGIN "http://${SERVER_IP}:${HOST_PORT}"
+  write_env GATEWAY_ALLOW_INSECURE_ORIGIN "1"
+fi
 chmod 600 .env 2>/dev/null || true
 
 log "宿主机端口: $HOST_PORT -> 容器 18989"

@@ -113,6 +113,7 @@ Open `/admin/` → sign in → **Accounts** → **Google sign-in**, and complete
 | `GATEWAY_ENV_FILE` | Optional explicit dotenv path (`0600`, `<= 64 KiB`); process environment overrides file values |
 | `GATEWAY_HOST` / `PORT` | `127.0.0.1` / `18989` |
 | `GATEWAY_PUBLIC_ORIGIN` | Exact external browser origin (`https://...` or loopback `http://...`, no path/query/credentials) |
+| `GATEWAY_ALLOW_INSECURE_ORIGIN` | Set to `1` to permit a literal-IP `http://` `GATEWAY_PUBLIC_ORIGIN` for direct server-IP access (hostname-based plaintext origins remain rejected) |
 | `GATEWAY_ALLOW_REMOTE=1` | Explicit opt-in required when binding non-loopback interfaces (`GATEWAY_PUBLIC_ORIGIN` also required) |
 | `GATEWAY_ALLOWED_PROBE_HOSTS` | Optional comma-separated `host[:port]` allowlist forwarded by `compose.yaml` for `/health` and `/ready` probes using unsupported hosts/IPs (e.g. cross-namespace `gateway.default`, custom cluster domains, or globally routed Pod IPs; omitted ports match any port) |
 | `GATEWAY_CALLBACK_HOST` / `GATEWAY_CALLBACK_PORT` | `127.0.0.1` / `18765` (OAuth loopback callback always redirects to `localhost:18765`) |
@@ -173,7 +174,7 @@ GATEWAY_PUBLISHED_PORT=28989
 
 ## Remote access with TLS / 遠端 TLS
 
-Run the gateway bound to `127.0.0.1:18989` behind a same-host TLS reverse proxy, and set `GATEWAY_PUBLIC_ORIGIN=https://gateway.example.test` plus a strong `GATEWAY_ADMIN_PASSWORD`. Public plaintext HTTP origins are rejected. Never add permissive CORS headers, trust unverified forwarded `Host` headers, cache `/admin/*`, or expose OAuth port `18765` to the internet.
+Run the gateway bound to `127.0.0.1:18989` behind a same-host TLS reverse proxy, and set `GATEWAY_PUBLIC_ORIGIN=https://gateway.example.test` plus a strong `GATEWAY_ADMIN_PASSWORD`. Public plaintext HTTP hostnames are rejected. For direct server-IP access over plain HTTP (no domain/TLS), set `GATEWAY_PUBLIC_ORIGIN=http://<server-ip>:<port>` and explicitly opt in with `GATEWAY_ALLOW_INSECURE_ORIGIN=1` (literal-IP origin only; hostname-based plaintext origins stay rejected). Never add permissive CORS headers, trust unverified forwarded `Host` headers, cache `/admin/*`, or expose OAuth port `18765` to the internet.
 
 建議讓閘道維持綁定本機 `127.0.0.1:18989`，再由同機 TLS 反向代理提供 HTTPS，並設定精確 `GATEWAY_PUBLIC_ORIGIN=https://...` 與強密碼。切勿開放寬鬆 CORS、快取 `/admin/*` 或對外開放 OAuth `18765` 連接埠。
 
