@@ -209,8 +209,28 @@ if [ "$NO_CACHE" -eq 1 ]; then
   "${COMPOSE[@]}" build --no-cache || die "Docker 镜像构建失败。"
 fi
 
+# 先停掉本项目旧容器释放端口（从 127.0.0.1 切到 0.0.0.0 时 Docker 可能报 port is already allocated）。
+"${COMPOSE[@]}" stop gateway >/dev/null 2>&1 || true
+
+# 检查 10006 是否被其他容器占用，避免 docker 只抛一句 port is already allocated。
+port_owners="$(docker ps --filter "publish=${HOST_PORT}" --format '{{.Names}} ({{.Ports}})' 2>/dev/null || true)"
+if [ -n "$port_owners" ]; then
+  warn "端口 $HOST_PORT 已被其他容器占用:"
+  printf '%s\n' "$port_owners" >&2
+  die "请先停止占用 $HOST_PORT 的容器（docker stop <容器名>），或改用 ./deploy.sh --port <其他端口>。"
+fi
+
 log "启动服务（docker compose up -d --build）..."
-"${COMPOSE[@]}" up -d --build --remove-orphans || die "Docker Compose 启动失败。"
+if ! "${COMPOSE[@]}" up -d --build --remove-orphans; then
+  printf '\n--- 端口 %s 占用排查 ---\n' "$HOST_PORT" >&2
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnp 2>/dev/null | grep -E "[:.]${HOST_PORT}[[:space:]]" >&2 || true
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$HOST_PORT" -sTCP:LISTEN >&2 || true
+  fi
+  docker ps -a --format '{{.Names}} | {{.Status}} | {{.Ports}}' >&2 || true
+  die "Docker Compose 启动失败：若提示 port is already allocated，先执行 docker ps --filter publish=$HOST_PORT 找到占用者并停止它，或 ./deploy.sh --port <其他端口>。"
+fi
 
 # ---------- 4. 等待健康检查 ----------
 if [ "$NO_WAIT" -eq 1 ]; then
